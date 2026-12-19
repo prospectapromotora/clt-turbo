@@ -1,1 +1,3 @@
-# clt-turbo
+# CLT Turbo
+
+Carteira de clientes CLT (acesso restrito com login).
