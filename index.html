@@ -247,7 +247,7 @@ textarea.inp{height:auto;min-height:90px;padding:10px 12px;width:100%;resize:ver
 
 <dialog id="dImg" style="width:min(1000px,96vw)"><div class="dh"><h2 id="imgT">Consulta</h2><button class="x" type="button" data-close aria-label="Fechar">×</button></div><div class="db" style="padding:10px"><img id="imgBig" alt="Consulta" style="width:100%;height:auto;border-radius:8px"></div><div class="df"><button class="btn sm del" type="button" id="imgDel">Excluir imagem</button><button class="btn" type="button" data-close>Fechar</button></div></dialog>
 <input type="file" id="fileImg" accept="image/*" hidden>
-<input type="file" id="fileRob" accept=".csv,.txt" hidden>
+<input type="file" id="fileRob" accept=".csv,.txt,image/png,image/jpeg,image/webp" multiple hidden>
 <input type="file" id="fileBkp" accept=".json" hidden>
 <div class="pbar" id="pbar" hidden><span id="pbarT"></span><button class="btn sm" type="button" id="pbarTxt">Colar texto</button><button class="btn sm" type="button" id="pbarImg">Escolher imagem</button><button class="btn sm" type="button" id="pbarX">Cancelar</button></div>
 <dialog id="dTg">
@@ -255,7 +255,7 @@ textarea.inp{height:auto;min-height:90px;padding:10px 12px;width:100%;resize:ver
   <div class="db">
     <textarea class="inp" id="tgTxt" style="min-height:180px;font-size:14px" placeholder="Cole aqui a resposta do bot (nome, margem disponível, empregador, oferta...)"></textarea>
     <div id="tgRes"></div>
-    <div class="step"><b>Resultado do robô</b><p class="note" style="margin:0">Importe o arquivo resultado_robo.csv que o robô gerou. Eu leio cada consulta e preencho os clientes pelo CPF.</p>
+    <div class="step"><b>Resultado do robô</b><p class="note" style="margin:0">Selecione o arquivo resultado_robo.csv e, junto, as imagens da pasta consultas_imagens (Ctrl+A dentro da pasta). Eu preencho cada cliente pelo CPF e anexo a imagem da consulta.</p>
       <div class="row"><button class="btn" type="button" id="robImp">Importar resultado do robô</button></div><div id="robRes"></div><div id="robProg" hidden><div class="prog"><div id="robBar"></div></div><p class="note" id="robTxt"></p></div></div>
   </div>
   <div class="df"><button class="btn" type="button" data-close>Cancelar</button><button class="btn p" type="button" id="tgGo" disabled>Salvar no cliente</button></div>
@@ -594,23 +594,30 @@ const parseCsv=(t,sep)=>{const out=[];let row=[],f='',q=false;for(let i=0;i<t.le
 let rob=null;
 $('robImp').onclick=()=>$('fileRob').click();
 $('fileRob').onchange=async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f)return;
-  let t=await f.text();t=t.replace(/^\uFEFF/,'');const sep=(t.split('\n')[0].match(/;/g)||[]).length>=(t.split('\n')[0].match(/,/g)||[]).length?';':',';
-  const a=parseCsv(t,sep),h=(a[0]||[]).map(x=>norm(x)),ic=h.indexOf('cpf'),is=h.indexOf('status'),it=h.indexOf('texto');
-  if(ic<0||it<0){$('robRes').innerHTML='<p class="note" style="color:var(--bad)">Esse arquivo não parece o resultado do robô (faltam as colunas CPF e TEXTO).</p>';return}
+  const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+  const f=fs.find(x=>/\.(csv|txt)$/i.test(x.name)),imgs={};
+  fs.filter(x=>/^image\//.test(x.type)).forEach(x=>{const m=x.name.match(/\d{11}/);if(m)(imgs[m[0]]=imgs[m[0]]||[]).push(x)});
+  let a=[[]],ic=-1,is=-1,it=-1;
+  if(f){let t=await f.text();t=t.replace(/^\uFEFF/,'');const sep=(t.split('\n')[0].match(/;/g)||[]).length>=(t.split('\n')[0].match(/,/g)||[]).length?';':',';
+    a=parseCsv(t,sep);const h=(a[0]||[]).map(x=>norm(x));ic=h.indexOf('cpf');is=h.indexOf('status');it=h.indexOf('texto');
+    if(ic<0||it<0){$('robRes').innerHTML='<p class="note" style="color:var(--bad)">Esse arquivo não parece o resultado do robô (faltam as colunas CPF e TEXTO).</p>';return}}
+  else if(!Object.keys(imgs).length){$('robRes').innerHTML='<p class="note" style="color:var(--bad)">Selecione o resultado_robo.csv e/ou as imagens da pasta consultas_imagens.</p>';return}
   const idx={};rows.forEach(r=>{const c=cpf11(r.cpf);if(c)idx[c]=r});
-  const last={};a.slice(1).forEach(l=>{const c=cpf11(l[ic]);if(c&&(is<0||norm(l[is])==='ok'))last[c]=l[it]});
-  const list=[];let nao=0,comMargem=0,comOferta=0;
-  for(const[c,txt] of Object.entries(last)){const r=idx[c];if(!r){nao++;continue}const p=parseTg(txt);list.push([r,p,txt]);if(p.margem!=null)comMargem++;if(p.liberado!=null)comOferta++}
-  const erros=a.slice(1).filter(l=>is>=0&&norm(l[is])!=='ok').length;
+  const ST=l=>is<0?'ok':norm(l[is]);const usa=l=>['ok','sem_margem','imagem'].includes(ST(l));
+  const last={};a.slice(1).forEach(l=>{const c=cpf11(l[ic]);if(c&&usa(l)&&!(ST(l)!=='ok'&&last[c]&&last[c].ok))last[c]={txt:String(l[it]||'').replace(/\n?\[imagem salva:[^\]]*\]/g,'').trim(),ok:ST(l)==='ok'}});
+  Object.keys(imgs).forEach(c=>{if(!last[c])last[c]={txt:'',ok:false}});
+  const list=[];let nao=0,comMargem=0,comOferta=0,comImg=0;
+  for(const[c,o] of Object.entries(last)){const r=idx[c];if(!r){nao++;continue}const im=imgs[c]||[];if(!o.txt&&!im.length)continue;const p=parseTg(o.txt);list.push([r,p,o.txt,im]);if(p.margem!=null)comMargem++;if(p.liberado!=null)comOferta++;if(im.length)comImg++}
+  const feitosCpf=new Set(Object.keys(last));const erros=new Set(a.slice(1).filter(l=>ST(l)==='erro'&&!feitosCpf.has(cpf11(l[ic]))).map(l=>cpf11(l[ic]))).size,pulados=new Set(a.slice(1).filter(l=>ST(l)==='pulado').map(l=>cpf11(l[ic]))).size;
+  const semImg=!Object.keys(imgs).length&&a.slice(1).some(l=>/\[imagem salva:/.test(l[it]||''));
   rob=list;
-  $('robRes').innerHTML=`<div class="res"><div><b>${list.length}</b><span>consultas de clientes da base</span></div><div><b>${comMargem}</b><span>com margem</span></div><div><b>${comOferta}</b><span>com oferta de banco</span></div></div><p class="note" style="margin:6px 0 0">${nao?nao+' CPFs não estão na base. ':''}${erros?erros+' linhas com erro no robô (rode de novo que ele tenta só esses).':''}</p>`+(list.length?`<button class="btn p apply" type="button" id="robGo">Aplicar em ${list.length} clientes</button>`:'');
+  $('robRes').innerHTML=`<div class="res"><div><b>${list.length}</b><span>consultas de clientes da base</span></div><div><b>${comMargem}</b><span>com margem</span></div><div><b>${comOferta}</b><span>com oferta de banco</span></div><div><b>${comImg}</b><span>com imagem</span></div></div><p class="note" style="margin:6px 0 0">${nao?nao+' CPFs não estão na base. ':''}${pulados?pulados+' pediram atualização cadastral (pulados). ':''}${erros?erros+' CPFs o bot não respondeu (o robô tenta de novo).':''}</p>${semImg?'<p class="note" style="margin:6px 0 0;color:var(--bad)">O bot mandou imagens que não foram selecionadas. Importe de novo selecionando também as imagens da pasta consultas_imagens.</p>':''}`+(list.length?`<button class="btn p apply" type="button" id="robGo">Aplicar em ${list.length} clientes</button>`:'');
 };
 $('robRes').addEventListener('click',async e=>{
   if(e.target.id!=='robGo'||!rob)return;e.target.disabled=true;$('robProg').hidden=false;
   const list=rob;let i=0,done=0,fail=0;
   const step=()=>{$('robBar').style.width=(done/list.length*100)+'%';$('robTxt').textContent=`Salvando ${done} de ${list.length}…${fail?' ('+fail+' falharam)':''}`};
-  await Promise.all(Array.from({length:6},async()=>{while(i<list.length){const[r,p,txt]=list[i++];applyTg(r,p,txt,p.margem,p.liberado);try{await save(r)}catch(x){fail++}done++;if(done%10===0||done===list.length)step()}}));
+  await Promise.all(Array.from({length:6},async()=>{while(i<list.length){const[r,p,txt,im]=list[i++];if(txt){if(p.margem==null&&p.liberado==null&&!p.semOferta)r.tg={txt:String(txt).slice(0,4000),em:now()};else applyTg(r,p,txt,p.margem,p.liberado)}try{for(const b of im||[]){if(!assets)break;const u=await assets.upload(b,{type:b.type});r.cons=[...(r.cons||[]),{id:u.id,em:now()}]}await save(r)}catch(x){fail++}done++;if(done%10===0||done===list.length)step()}}));
   rob=null;$('dTg').close();render();toast(`${list.length-fail} clientes atualizados pelo robô`);
 });
 let tgFixed=null;
