@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Carteira CLT</title>
+<title>Consig Turbo</title>
 <meta name="theme-color" content="#0B2A5B">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="robots" content="noindex,nofollow">
@@ -154,7 +154,7 @@ textarea.inp{height:auto;min-height:90px;padding:10px 12px;width:100%;resize:ver
 <header>
   <div class="logo">
     <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#fff"/><path d="M19 5 9 19h7l-2 10 11-15h-7z" fill="#0B2A5B"/></svg>
-    <div><b>CLT <i>Turbo</i></b><small>Carteira de clientes</small></div>
+    <div><b>Consig <i>Turbo</i></b><small>Carteira de clientes</small></div>
   </div>
   <div class="hbtns">
     <button class="btn sm" id="bMsg" type="button">Mensagem do WhatsApp</button>
@@ -292,7 +292,7 @@ textarea.inp{height:auto;min-height:90px;padding:10px 12px;width:100%;resize:ver
 <input type="file" id="fileHig" accept=".xlsx,.xls,.csv,.txt" hidden>
 
 <div class="login" id="login" hidden><form class="lbox" id="lForm">
-  <div class="logo"><svg width="40" height="40" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#0B2A5B"/><path d="M19 5 9 19h7l-2 10 11-15h-7z" fill="#fff"/></svg><div><b style="color:#0B2A5B">CLT <i style="color:#2F6FE0;font-style:normal">Turbo</i></b><small style="color:#5B6B82">Carteira de clientes</small></div></div>
+  <div class="logo"><svg width="40" height="40" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#0B2A5B"/><path d="M19 5 9 19h7l-2 10 11-15h-7z" fill="#fff"/></svg><div><b style="color:#0B2A5B">Consig <i style="color:#2F6FE0;font-style:normal">Turbo</i></b><small style="color:#5B6B82">Carteira de clientes</small></div></div>
   <label for="lEmail" class="note">E-mail</label><input class="inp" id="lEmail" type="email" autocomplete="username" required>
   <label for="lSenha" class="note">Senha</label><input class="inp" id="lSenha" type="password" autocomplete="current-password" required minlength="6">
   <button class="btn p" type="submit" id="lGo" style="min-height:48px">Entrar</button>
@@ -338,8 +338,9 @@ const FIELDS=[
  {k:'taxa',l:'Taxa',re:[/taxa|juros/]},
  {k:'situacao',l:'Situação na planilha',re:[/^status$/,/situac/,/status|fase/]}];
 
-let rows=[],demo=false,db=null,ready=false,shown=60,flt={q:'',st:'',banco:'',ord:'liberado'},tpl='Olá {primeiro}, tudo bem? Aqui é da CLT Turbo. Vi aqui que você tem aproximadamente {liberado} disponível no seu crédito CLT. Posso te mostrar a simulação?',cur=null,pending=null;
-try{Object.assign(flt,JSON.parse(localStorage.getItem('cltFlt')||'{}'));flt.q='';const t=localStorage.getItem('cltTpl');if(t)tpl=t}catch(e){}
+const marca=t=>String(t).replace(/CLT Turbo/gi,'Consig Turbo');
+let rows=[],demo=false,db=null,ready=false,shown=60,flt={q:'',st:'',banco:'',ord:'liberado'},tpl='Olá {primeiro}, tudo bem? Aqui é da Consig Turbo. Vi aqui que você tem aproximadamente {liberado} disponível no seu crédito CLT. Posso te mostrar a simulação?',cur=null,pending=null;
+try{Object.assign(flt,JSON.parse(localStorage.getItem('cltFlt')||'{}'));flt.q='';const t=localStorage.getItem('cltTpl');if(t)tpl=marca(t)}catch(e){}
 
 const num=v=>{if(v==null||v==='')return null;if(typeof v==='number')return v;let s=String(v).replace(/[^\d,.\-]/g,'');if(!s)return null;if(s.includes(',')){s=s.replace(/\./g,'').replace(',','.')}else if((s.match(/\./g)||[]).length>1)s=s.replace(/\./g,'');const n=parseFloat(s);return isNaN(n)?null:n};
 const phone=v=>{let d=String(v??'').replace(/\D/g,'');if(!d)return'';d=d.replace(/^0+/,'');if(d.startsWith('55')&&d.length>=12)d=d.slice(2);return d.length>=10&&d.length<=11?d:''};
@@ -424,7 +425,7 @@ const login=()=>new Promise(res=>{
   const show=m=>{$('login').hidden=false;$('lMsg').textContent=m||''};
   const check=async()=>{const{data:{session}}=await SB.auth.getSession();if(!session){show();return false}
     const{data,error}=await SB.from('clt_acesso').select('email').limit(1);
-    if(error||!data?.length){show('Seu e-mail ainda não tem acesso liberado ao CLT Turbo.');await SB.auth.signOut();return false}
+    if(error||!data?.length){show('Seu e-mail ainda não tem acesso liberado ao Consig Turbo.');await SB.auth.signOut();return false}
     $('login').hidden=true;res(sbDb);return true};
   $('lForm').onsubmit=async e=>{e.preventDefault();$('lMsg').textContent='Entrando…';const{error}=await SB.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lSenha').value});if(error){$('lMsg').textContent=/confirm/i.test(error.message)?'Confirme seu e-mail pelo link que enviamos e tente de novo.':'E-mail ou senha incorretos.';return}check()};
   $('lNovo').onclick=async()=>{const email=$('lEmail').value.trim(),password=$('lSenha').value;if(!email||password.length<6){$('lMsg').textContent='Digite seu e-mail e uma senha com pelo menos 6 caracteres e toque de novo.';return}
@@ -448,7 +449,7 @@ const del=async id=>{if(demo||!db)return;await db.doc('clientes/'+id).delete()};
       if(demo)return;
       rows=snap.docs.map(d=>fix({...d.data(),id:d.id}));if(!document.activeElement?.classList.contains('mi'))render();
     },e=>{clearTimeout(timer);$('dbState').textContent='Não consegui ler a base salva: '+(e?.message||e)});
-    db.doc('config/geral').get().then(s=>{if(s.exists&&s.data().tpl)tpl=s.data().tpl}).catch(()=>{});
+    db.doc('config/geral').get().then(s=>{if(s.exists&&s.data().tpl)tpl=marca(s.data().tpl)}).catch(()=>{});
   }catch(e){clearTimeout(timer);$('dbState').textContent='Armazenamento indisponível: '+(e?.message||e)}
 })();
 
@@ -727,16 +728,16 @@ const higExport=async(csv,full)=>{
 $('higCsv').onclick=()=>higExport(true,false);$('higExp').onclick=()=>higExport(false,false);$('higAtCsv').onclick=()=>higExport(true,true);$('higAtXls').onclick=()=>higExport(false,true);
 $('bBkp').onclick=async()=>{
   if(!downloads){toast('Download indisponível nesta visualização');return}
-  const d=new Date(),fn=`backup-clt-turbo-${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}.json`;
+  const d=new Date(),fn=`backup-consig-turbo-${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}.json`;
   try{await downloads.save({filename:fn,data:JSON.stringify({app:'clt-turbo',v:1,em:now(),tpl,clientes:rows})});toast(rows.length+' clientes no backup')}catch(e){toast(e?.code==='declined'?'Download cancelado':'Não consegui baixar: '+(e?.message||e?.code||e))}
 };
 $('bBkpIn').onclick=()=>$('fileBkp').click();
 $('fileBkp').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   let b;try{b=JSON.parse(await f.text())}catch(x){toast('Arquivo de backup inválido');return}
-  if(b?.app!=='clt-turbo'||!Array.isArray(b.clientes)){toast('Esse arquivo não é um backup do CLT Turbo');return}
+  if(b?.app!=='clt-turbo'||!Array.isArray(b.clientes)){toast('Esse arquivo não é um backup do Consig Turbo');return}
   ask('Importar backup?',`${b.clientes.length.toLocaleString('pt-BR')} clientes do backup de ${fmtDate((b.em||'').slice(0,10))} vão entrar na base. Clientes com o mesmo CPF serão substituídos pelos do backup.`,async()=>{
-    if(b.tpl){tpl=b.tpl;if(db&&!demo)db.doc('config/geral').set({tpl}).catch(()=>{})}
+    if(b.tpl){tpl=marca(b.tpl);if(db&&!demo)db.doc('config/geral').set({tpl}).catch(()=>{})}
     let i=0,n=0,fail=0;toast('Importando backup…');
     await Promise.all(Array.from({length:6},async()=>{while(i<b.clientes.length){const r=b.clientes[i++];if(!r?.id)continue;try{await save(r);n++}catch(x){fail++}}}));
     toast(`${n.toLocaleString('pt-BR')} clientes importados${fail?', '+fail+' falharam':''}`);
